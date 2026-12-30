@@ -1,7 +1,7 @@
 # DocForge — Blind Out-of-Band XXE
 
 A deliberately vulnerable **Docker CTF lab** teaching XML External Entity (XXE)
-injection in its harder forms: **blind**, **out-of-band (OOB)**, and
+injection — specifically the hard cases: **blind**, **out-of-band**, and
 **error-based** exfiltration. The target is *DocForge*, an ordinary-looking
 document-conversion SaaS that parses uploaded XML/SVG with libxml and never
 disables external entities.
@@ -10,23 +10,16 @@ disables external entities.
 > XXE requires the target to reach your callback server, so this lab is not
 > air-gapped — keep it off any production or internet-facing network.
 
-![Difficulty](https://img.shields.io/badge/difficulty-advanced-red)
-![Category](https://img.shields.io/badge/category-web%20%7C%20XXE-blue)
-![CWE](https://img.shields.io/badge/CWE--611-XML%20external%20entity-red)
-![Stack](https://img.shields.io/badge/stack-PHP%208.3%20%7C%20libxml-777bb4)
-![Docker](https://img.shields.io/badge/deploy-docker%20compose-2496ed)
-![License](https://img.shields.io/badge/license-educational%20use-lightgrey)
-
 ---
 
 ## About
 
-DocForge accepts an XML or SVG upload, "converts" it, and returns a processing
-report. The parser (`DOMDocument::loadXML` with `LIBXML_NOENT | LIBXML_DTDLOAD`)
-resolves external entities and external DTDs. But the response is **blind** — it
-returns only document metadata (root element, element count), never the parsed
-content — so classic `<r>&xxe;</r>` reflection does **not** work. You'll need
-out-of-band and error-based channels.
+DocForge accepts an XML or SVG upload, validates and "converts" it, and returns a
+processing report. The parser (`DOMDocument::loadXML` with `LIBXML_NOENT |
+LIBXML_DTDLOAD`) resolves external entities and external DTDs. But the response is
+**blind** — it returns only document metadata (root element, element count), never
+the parsed content — so classic `<r>&xxe;</r>` reflection does **not** work. You
+will need out-of-band and error-based channels.
 
 ## The challenge
 
@@ -35,55 +28,40 @@ out-of-band and error-based channels.
    (interactsh or the bundled collector).
 2. **Discover the flag's location.** The flag lives at a **non-standard path**
    that isn't guessable. Read **`/proc/self/environ`** via XXE to find the
-   `FLAG_PATH` environment variable. (That file has bytes that break a naive
-   file read — you'll need a filter.)
+   `FLAG_PATH` environment variable. (Hint: that file has bytes that break a
+   naive file read — you'll need a filter.)
 3. **Read the flag (error-based).** The flag is a **multi-line** file. Use an
-   **error-based** XXE technique to read it — the content comes back inside
-   DocForge's parser diagnostics.
+   **error-based** XXE technique to read it — the content comes back in DocForge's
+   parser diagnostics.
 
 Flag format: `CMC{...}`
-
-## What you'll learn
-
-- How XML general/parameter entities and external DTDs lead to file read, SSRF
-  and out-of-band exfiltration
-- Out-of-band vs error-based channels when a response is blind
-- Using `php://filter` base64 to exfiltrate **multi-line and NUL-containing**
-  files (`/etc/passwd`, `/proc/self/environ`)
-- Discovering a secret path from the process environment, then reading it
-- Why "it doesn't echo anything" is not a defence against XXE
 
 ## Deploy
 
 ```bash
-git clone https://github.com/<your-org>/docforge-xxe-lab.git
-cd docforge-xxe-lab
 docker compose up -d --build
+# DocForge is now at:  http://localhost:8080
 ```
 
-Then open: **http://localhost:8080**
-
 Change the flag per cohort via `build.args.FLAG` in `docker-compose.yml`
-(or `docker compose build --build-arg FLAG='CMC{...}'`), then rebuild. The flag
-is baked onto a non-standard filesystem path; its location is exposed in
-`FLAG_PATH` (discoverable via `/proc/self/environ`), not returned by any endpoint.
+(or `docker compose build --build-arg FLAG='CMC{...}'`), then rebuild.
 
 ## Attacker setup
 
-Out-of-band XXE needs a callback server. Use **interactsh**, or the bundled helper:
+Out-of-band XXE needs a callback server. Use **interactsh**, or the bundled
+helper:
 
 ```bash
 cd attacker
 python3 collector.py --host host.docker.internal --port 9095
 ```
 
-It serves the malicious DTDs and decodes callbacks. See `attacker/README.md` for
-the ready-made payloads.
+See `attacker/README.md` for the ready-made DTDs and payloads.
 
 ## The endpoint
 
-| Method | Path                | Purpose                                        |
-|--------|---------------------|------------------------------------------------|
+| Method | Path                | Purpose                                   |
+|--------|---------------------|-------------------------------------------|
 | `POST` | `/api/convert.php`  | Parses an XML/SVG document — the attack surface |
 
 Send the document as a file upload (`document`) or as the raw request body. The
@@ -111,31 +89,25 @@ docforge-xxe-lab/
 ## For instructors
 
 - `tests/verify.py` runs the whole chain (blind check, OOB `/etc/passwd`,
-  environ discovery, error-based flag) against a live instance:
-  `python3 tests/verify.py http://localhost:8080 host.docker.internal`.
-- `docs/SOLUTION.md` has the full walkthrough and the flag path.
+  environ discovery, error-based flag) against a live instance.
+- `docs/SOLUTION.md` has the full solution and the flag path.
 
-> **Note on the runtime:** the web process runs directly as `www-data` via the
-> PHP built-in server (not Apache/php-fpm). This is deliberate — a server that
-> starts as root and drops privileges can no longer read its own
-> `/proc/self/environ` (the kernel clears the process "dumpable" flag on
-> `setuid`), which would break the path-discovery step. This is itself a useful
-> teaching point.
+## Difficulty
+
+Advanced. Assumes familiarity with XML/DTDs, HTTP, and a callback collector.
+Teaches: external entities, parameter entities, out-of-band vs error-based
+channels, `php://filter` for binary/NUL files, and why "it doesn't echo anything"
+is not a defence against XXE.
 
 ## Remediation (summary)
 
-Disable external entity and DTD loading for untrusted XML (don't pass
-`LIBXML_NOENT` / `LIBXML_DTDLOAD`; set `LIBXML_NONET`), reject `DOCTYPE`
-declarations outright, prefer DTD-free schema-validated formats (JSON), and never
-return raw parser errors to clients.
+Disable external entity and DTD loading in the parser (don't pass `LIBXML_NOENT` /
+`LIBXML_DTDLOAD`; on modern libxml2 external entities are off by default — keep
+them off). Reject DOCTYPE declarations outright for untrusted input, prefer a
+hardened/standards parser, and never return raw parser errors to the client.
 
 ## Security & legal
 
-Intended **solely** for authorised, offline cybersecurity education and training.
-Intentionally insecure. Do not deploy it on any network you don't fully control,
-and only use these techniques against systems you are explicitly authorised to
-test. The authors accept no liability for misuse.
-
-## License
-
-Released for educational use. See `LICENSE`.
+Intended solely for authorised, offline cybersecurity education. Intentionally
+insecure. Do not deploy where you don't control the network, and only use these
+techniques against systems you are explicitly authorised to test.

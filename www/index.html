@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DocForge — Document Conversion</title>
+  <link rel="stylesheet" href="/assets/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">DF</div>
+      <span class="brand-name">DocForge</span>
+    </div>
+    <nav class="top-nav">
+      <a href="#convert" data-view="convert" class="active">Convert</a>
+      <a href="#batch" data-view="batch">Batch</a>
+      <a href="#api" data-view="api">API</a>
+      <a href="#docs" data-view="docs">Docs</a>
+    </nav>
+    <div class="acct">
+      <span class="plan">Team</span>
+      <div class="avatar">A</div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <!-- ================= CONVERT ================= -->
+    <section class="view" data-view="convert">
+      <div class="hero">
+        <h1>Convert any word document to pdf or inspect headers</h1>
+        <p class="muted">Upload a document to convert it to PDF, or drop an XML/SVG
+          file and DocForge validates its structure, extracts metadata and inspects
+          its headers. Supports DocBook, SVG, RSS, SOAP envelopes and custom schemas.</p>
+      </div>
+
+      <div class="panel">
+        <div class="dropzone" id="drop">
+          <input type="file" id="file" accept=".xml,.svg,.rss,.xhtml,.doc,.docx,text/xml,image/svg+xml" hidden />
+          <div class="dz-inner">
+            <div class="dz-icon">⬆</div>
+            <p><strong>Drop a document here</strong> or <button class="link" id="browse">browse</button></p>
+            <p class="muted small">Max 1 MB · .xml .svg .rss .xhtml .doc .docx</p>
+          </div>
+        </div>
+
+        <div class="or">— or paste document source —</div>
+        <textarea id="src" class="src" rows="8" placeholder="&lt;?xml version=&quot;1.0&quot;?&gt;
+&lt;svg xmlns=&quot;http://www.w3.org/2000/svg&quot;&gt;…&lt;/svg&gt;"></textarea>
+
+        <div class="actions">
+          <label class="chk"><input type="checkbox" id="validate" checked /> Validate structure &amp; DTD</label>
+          <button class="btn primary" id="convert">Process document</button>
+        </div>
+      </div>
+
+      <section class="result hidden" id="result">
+        <div class="result-head">
+          <h2>Processing report</h2>
+          <span class="status-pill" id="statusPill">—</span>
+        </div>
+        <dl class="meta" id="meta"></dl>
+        <div class="warnings hidden" id="warnWrap">
+          <h3>Parser diagnostics</h3>
+          <pre id="warn"></pre>
+        </div>
+      </section>
+    </section>
+
+    <!-- ================= BATCH ================= -->
+    <section class="view hidden" data-view="batch">
+      <div class="hero">
+        <h1>Batch conversion</h1>
+        <p class="muted">Queue multiple documents and convert them together. Jobs run
+          on the shared DocForge workers and are kept for 24 hours.</p>
+      </div>
+      <div class="panel">
+        <div class="batch-add">
+          <input type="text" id="batchName" class="inp" placeholder="Document name (e.g. report-q3.xml)" />
+          <select id="batchTarget" class="inp sel">
+            <option value="pdf">→ PDF</option>
+            <option value="png">→ PNG (SVG)</option>
+            <option value="meta">Inspect headers</option>
+          </select>
+          <button class="btn primary" id="batchAdd">Add to queue</button>
+        </div>
+        <table class="jobs">
+          <thead><tr><th>Document</th><th>Target</th><th>Status</th><th></th></tr></thead>
+          <tbody id="jobs"></tbody>
+        </table>
+        <div class="batch-foot">
+          <span class="muted small" id="jobCount">0 jobs queued</span>
+          <button class="btn" id="batchRun">Run all</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= API ================= -->
+    <section class="view hidden" data-view="api">
+      <div class="hero">
+        <h1>API reference</h1>
+        <p class="muted">Automate conversions over HTTP. All endpoints accept and
+          return JSON unless noted.</p>
+      </div>
+      <div class="panel api">
+        <div class="ep"><span class="method post">POST</span><code>/api/convert.php</code>
+          <p class="muted small">Process a document. Send it as a <code>document</code> file
+            upload or as the raw request body. Returns the processing report (format,
+            root element, element count) and any parser <code>warnings</code>.</p>
+        </div>
+        <h3>Example</h3>
+        <pre class="code">curl -s https://docforge.local/api/convert.php \
+  -H "Content-Type: application/xml" \
+  --data-binary @report.svg</pre>
+        <h3>Response</h3>
+        <pre class="code">{
+  "status": "processed",
+  "format": "svg",
+  "root": "svg",
+  "elements": 42,
+  "message": "Document processed successfully.",
+  "warnings": []
+}</pre>
+        <p class="muted small">Rate limit: 120 requests/min on Team. Max document size 1 MB.</p>
+      </div>
+    </section>
+
+    <!-- ================= DOCS ================= -->
+    <section class="view hidden" data-view="docs">
+      <div class="hero">
+        <h1>Documentation</h1>
+        <p class="muted">Formats, limits and troubleshooting.</p>
+      </div>
+      <div class="panel">
+        <div class="faq"><h3>Which formats are supported?</h3>
+          <p class="muted">Input: XML, SVG, RSS, XHTML, DocBook, DOC/DOCX. Output: PDF,
+            and PNG for vector (SVG) sources. Header/metadata inspection works on any
+            well-formed XML document.</p></div>
+        <div class="faq"><h3>What does “Validate structure &amp; DTD” do?</h3>
+          <p class="muted">DocForge loads the document with its declared DTD and reports
+            structural issues in the processing report’s diagnostics section.</p></div>
+        <div class="faq"><h3>Why do I see parser warnings?</h3>
+          <p class="muted">Warnings are non-fatal issues found while loading the document
+            (unresolved references, unexpected entities, encoding notes). They don’t stop
+            conversion.</p></div>
+        <div class="faq"><h3>Support</h3>
+          <p class="muted">support@docforge.local · Mon–Fri, 9am–6pm IST.</p></div>
+      </div>
+    </section>
+
+    <footer class="foot muted small">
+      DocForge v3.2.0 · libxml backend · © 2026 DocForge Inc. · Converts ~2.4M documents/day
+    </footer>
+  </main>
+
+  <script src="/assets/app.js"></script>
+</body>
+</html>

